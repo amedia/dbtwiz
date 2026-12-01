@@ -15,7 +15,9 @@ renders an HTML page of every job's status and incidents:
   public/protected ones among them, and the exposures downstream by type. Incidents of one job
   with the same cause are one row, as in `incident-alert`, listing the failing nodes; a
   data test is shown as the node and column it checks.
-- **Cleared incidents** within `incidents_window_days`, collapsed.
+- **Cleared incidents** within `incidents_window_days`, collapsed. An incident is cleared
+  by the first clean result after its latest failure, whichever invocation it comes
+  from: the job's own run, another job's or a manual run.
 
 The page warns when it is older than `incident_report_stale_minutes`, which means the
 job refreshing it has stopped. Node names link into dbt docs when

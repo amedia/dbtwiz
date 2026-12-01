@@ -733,7 +733,9 @@ def update_grants(
 groups the consecutive failed runs of each model, snapshot, seed and data test within one
 orchestrator job into an incident. A test fails when it finds rows (`fail`) or cannot run
 (`error`); `warn` counts as passing. A test is shown as the node and column it checks,
-like `orders.customer_id`, rather than by its generated name. Only the given job's latest
+like `orders.customer_id`, rather than by its generated name. An incident is cleared by
+the first clean result after its latest failure, whichever invocation it comes from: the
+job's own run, another job's or a manual run. Only the given job's latest
 run is evaluated, and one Slack message is posted when that run pushed an incident past an escalation threshold — 3h, 6h, 12h, … from its first
 failed run, doubling from `incident_alert_escalation_hours` — or cleared one that had
 been escalated. Thresholds are in time, not runs, so a daily job escalates at its second
@@ -843,7 +845,9 @@ renders an HTML page of every job's status and incidents:
   public/protected ones among them, and the exposures downstream by type. Incidents of one job
   with the same cause are one row, as in `incident-alert`, listing the failing nodes; a
   data test is shown as the node and column it checks.
-- **Cleared incidents** within `incidents_window_days`, collapsed.
+- **Cleared incidents** within `incidents_window_days`, collapsed. An incident is cleared
+  by the first clean result after its latest failure, whichever invocation it comes
+  from: the job's own run, another job's or a manual run.
 
 The page warns when it is older than `incident_report_stale_minutes`, which means the
 job refreshing it has stopped. Node names link into dbt docs when
