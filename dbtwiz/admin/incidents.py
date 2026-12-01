@@ -7,8 +7,9 @@ Elementary already uploads every run's results (`dbt_invocations`, `dbt_run_resu
 so incidents are derived from those on demand and nothing of our own is stored.
 
 Runs are told apart by Elementary's orchestrator columns (`job_id`, `job_run_id`), which
-the project fills in from its own dbt vars; invocations without them (manual runs) are
-ignored.
+the project fills in from its own dbt vars. Invocations without them (manual runs) never
+open or extend an incident, but a clean result from any invocation clears one: another
+job's run or a manual run counts as much as the job's own.
 """
 
 import json
@@ -35,7 +36,7 @@ DATA_NODE_PREFIXES = ("model.", "snapshot.", "seed.")
 # across DAGs, so a run is (job_id, job_run_id), never the run id alone.
 INCIDENTS_SQL = """
 with
-    invocations as (
+    all_invocations as (
         select
             invocation_id,
             job_id,
@@ -43,10 +44,30 @@ with
             safe_cast(run_started_at as timestamp) as run_start_ts,
         from `{dataset}.dbt_invocations`
         where
-            job_id is not null
-            and job_run_id is not null
-            and safe_cast(run_started_at as timestamp)
+            safe_cast(run_started_at as timestamp)
             between timestamp_sub(@as_of, interval @window_days day) and @as_of
+    ),
+
+    invocations as (
+        select invocation_id, job_id, job_run_id, run_start_ts,
+        from all_invocations
+        where job_id is not null and job_run_id is not null
+    ),
+
+    results as (
+        select
+            invocation_id,
+            unique_id,
+            name,
+            resource_type,
+            lower(status) as status,
+            message,
+            failures,
+        from `{dataset}.dbt_run_results`
+        where
+            resource_type in unnest(@resource_types)
+            and created_at between timestamp_sub(@as_of, interval @window_days + 1 day)
+            and timestamp_add(@as_of, interval 1 day)
     ),
 
     runs as (
@@ -71,15 +92,12 @@ with
             r.unique_id,
             r.name,
             r.resource_type,
-            lower(r.status) as status,
+            r.status,
             r.message,
             r.failures,
-        from `{dataset}.dbt_run_results` as r
+            i.run_start_ts as invocation_start_ts,
+        from results as r
         inner join invocations as i using (invocation_id)
-        where
-            r.resource_type in unnest(@resource_types)
-            and r.created_at between timestamp_sub(@as_of, interval @window_days + 1 day)
-            and timestamp_add(@as_of, interval 1 day)
         qualify
             row_number() over (
                 partition by i.job_id, i.job_run_id, r.unique_id
@@ -100,6 +118,7 @@ with
             n.status,
             n.message,
             n.failures,
+            n.invocation_start_ts,
             ru.run_start_ts,
             n.status in unnest(@failure_statuses) as is_failed,
             countif(n.status not in unnest(@failure_statuses)) over (
@@ -121,6 +140,7 @@ with
             any_value(resource_type) as resource_type,
             min(run_start_ts) as first_failed_ts,
             max(run_start_ts) as last_failed_ts,
+            max(invocation_start_ts) as last_failed_invocation_ts,
             count(*) as failed_run_count,
             array_agg(
                 struct(job_run_id, run_start_ts, status, message, failures)
@@ -142,6 +162,19 @@ with
             job_run_id as cleared_run_id,
         from flagged
         where not is_failed
+    ),
+
+    -- Only a clean result after the last failure clears, so the streak keeps its start.
+    outside_clears as (
+        select i.job_id, i.unique_id, i.streak_id, min(a.run_start_ts) as cleared_ts,
+        from incidents as i
+        inner join results as r using (unique_id)
+        inner join all_invocations as a using (invocation_id)
+        where
+            r.status not in unnest(@failure_statuses)
+            and r.status != 'skipped'
+            and a.run_start_ts > i.last_failed_invocation_ts
+        group by i.job_id, i.unique_id, i.streak_id
     )
 
 select
@@ -157,12 +190,15 @@ select
     i.last_failures[offset(0)].message as last_message,
     i.last_failures[offset(0)].failures as last_failure_count,
     i.last_failures[safe_offset(1)].run_start_ts as previous_failed_ts,
-    c.cleared_ts,
+    least(
+        coalesce(c.cleared_ts, o.cleared_ts), coalesce(o.cleared_ts, c.cleared_ts)
+    ) as cleared_ts,
     coalesce(i.last_failures[offset(0)].job_run_id = l.job_run_id, false)
     as is_failed_in_latest_run,
     coalesce(c.cleared_run_id = l.job_run_id, false) as is_cleared_in_latest_run,
 from incidents as i
 left join clears as c using (job_id, unique_id, streak_id)
+left join outside_clears as o using (job_id, unique_id, streak_id)
 left join latest_runs as l using (job_id)
 """
 
@@ -259,7 +295,8 @@ class Incident:
         last_message: Error message from the latest failed run
         last_failure_count: Rows the test returned in the latest failed run
         previous_failed_ts: Start of the failed run before the latest, if any
-        cleared_ts: Start of the clean run that ended the streak, None while open
+        cleared_ts: Start of the first clean run after the latest failure, in this job,
+            another job or a manual run; None while open
         is_failed_in_latest_run: The job's latest run is the latest failed run
         is_cleared_in_latest_run: The job's latest run is the one that cleared it
     """
