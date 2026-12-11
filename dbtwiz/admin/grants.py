@@ -6,6 +6,7 @@ from typing import Any
 
 from ..config.project import project_config
 from ..core.project import Project
+from ..dbt.manifest import Manifest
 from ..integrations.bigquery import BigQueryClient
 from ..integrations.gcp_auth import ensure_auth
 from ..utils.logger import error, info
@@ -147,20 +148,16 @@ def _resolve_all_grants(
             skipped += 1
             continue
 
-        if (
-            not grants
-            and not schema.endswith("_elementary")
-            and schema not in skip_schemas
-        ):
+        if not grants:
+            if schema.endswith("_elementary") or schema in skip_schemas:
+                skipped += 1
+                continue
             errors.append(
                 f"No grant config: Model '{schema}.{name}' has no grant config, "
                 "and will be unavailable for all as a result."
             )
-            continue
-
-        if not grants:
-            skipped += 1
-            continue
+            # Still reconciled, so the readers it had are revoked
+            grants = {role: []}
 
         proj = node.get("database", "")
         alias = node.get("alias", name)
@@ -331,7 +328,9 @@ def _apply_grants_changes(
             parts.append(f"{g} grant{'s' if g > 1 else ''}")
         if needs_revoking:
             r = len(needs_revoking)
-            parts.append(f"{r} revoke{'s' if r > 1 else ''}")
+            parts.append(
+                f"{r} revoke{'s' if r > 1 else ''}: {', '.join(sorted(needs_revoking))}"
+            )
         info(f"- {dataset}.{table_name} ({', '.join(parts)})", style="white")
         total_grants += len(needs_granting)
         total_revokes += len(needs_revoking)
@@ -381,7 +380,10 @@ def update_grants(
     skip_schemas = set(config.grants_skip_schemas or [])
     impersonation_sa = config.service_account_identifier if impersonate else None
 
-    with open(manifest_path) as f:
+    if manifest_path == Manifest.PROD_MANIFEST_PATH:
+        Manifest.download_prod_manifest(force=True)
+
+    with open(manifest_path, encoding="utf-8") as f:
         manifest = json.load(f)
 
     vars_ = Project().data.get("vars", {}) or {}
