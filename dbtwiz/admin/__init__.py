@@ -681,7 +681,11 @@ Grant configuration is resolved from the following sources (in order):
 - Auto-grant to `grants_open_access_group` for models with `access: protected` or `access: public`
 
 Models are skipped when they have `meta.skip_grants: true`, use Iceberg (`catalog_name`),
-are ephemeral, or belong to a schema listed in `grants_skip_schemas` (pyproject.toml).
+or are ephemeral. Models without grant config are also skipped when their schema is listed
+in `grants_skip_schemas` (pyproject.toml) or ends in `_elementary`.
+
+Any other model without grant config is reconciled to no readers: any reader its table
+has is revoked, and the model is listed in a warning.
 """
 )
 def update_grants(
