@@ -117,27 +117,23 @@ def _dataset_entry(target: str) -> Any:
     return entry
 
 
-def _drop_missing_targets(native_client: Any, targets: set[str]) -> set[str]:
-    """Leave out targets that don't exist, as BigQuery rejects the whole update.
+def _missing_targets(native_client: Any, targets: set[str]) -> set[str]:
+    """Return the targets that don't exist, as BigQuery rejects the whole update.
 
-    A target whose existence can't be read (no access to its project) is kept,
-    leaving the decision to BigQuery.
+    A target whose existence can't be read (no access to its project) is not
+    reported, leaving the decision to BigQuery.
     """
     from google.api_core.exceptions import NotFound
 
-    kept = set()
-    for target in sorted(targets):
+    missing = set()
+    for target in targets:
         try:
             native_client.get_dataset(target)
         except NotFound:
-            info(
-                f"  - {target} does not exist, so it is not authorized", style="yellow"
-            )
-            continue
+            missing.add(target)
         except Exception:
             pass
-        kept.add(target)
-    return kept
+    return missing
 
 
 def apply_authorized_datasets(
@@ -162,9 +158,9 @@ def apply_authorized_datasets(
         current = _current_targets(dataset)
         adding = set(targets - current)
         revoking = set(current - targets)
-        if adding:
-            adding = _drop_missing_targets(native_client, adding)
-        if not adding and not revoking:
+        missing = _missing_targets(native_client, adding) if adding else set()
+        adding -= missing
+        if not adding and not revoking and not missing:
             continue
 
         parts = []
@@ -172,7 +168,16 @@ def apply_authorized_datasets(
             parts.append(f"authorize {', '.join(sorted(adding))}")
         if revoking:
             parts.append(f"revoke {', '.join(sorted(revoking))}")
-        info(f"- {dataset_id} ({'; '.join(parts)})", style="white")
+        info(
+            f"- {dataset_id}" + (f" ({'; '.join(parts)})" if parts else ""),
+            style="white",
+        )
+        for target in sorted(missing):
+            info(
+                f"  - {target} does not exist, so it is not authorized", style="yellow"
+            )
+        if not adding and not revoking:
+            continue
         total_added += len(adding)
         total_revoked += len(revoking)
 
