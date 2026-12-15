@@ -39,7 +39,7 @@ You can also run `dbtwiz --help`/`dbtwiz -h`, which will list the commands with 
   - [`add-dataset-labels`](docs/admin_add_dataset_labels.md) - Add the configured dataset labels to the datasets of the models in a manifest.
   - [`detect-metadata-only-changes`](docs/admin_detect_metadata_only_changes.md) - Detect whether every change against a state manifest is metadata only.
   - [`update-clustering`](docs/admin_update_clustering.md) - Update clustering configuration for a BigQuery table and re-cluster existing rows.
-  - [`update-grants`](docs/admin_update_grants.md) - Update BigQuery table IAM grants for all dbt models based on manifest configuration.
+  - [`update-grants`](docs/admin_update_grants.md) - Update BigQuery table IAM grants and authorized datasets for all dbt models based on manifest configuration.
   - [`incident-alert`](docs/admin_incident_alert.md) - Post to Slack when a job's latest run escalated or cleared an incident.
   - [`incident-report`](docs/admin_incident_report.md) - Render a page of open and recently cleared incidents.
 

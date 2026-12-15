@@ -1,6 +1,6 @@
 # `dbtwiz admin update-grants`
 
-Update BigQuery table IAM grants for all dbt models based on manifest configuration.
+Update BigQuery table IAM grants and authorized datasets for all dbt models based on manifest configuration.
 
 Reads the dbt manifest and project vars (from `vars.yml` and/or `dbt_project.yml`)
 to resolve the desired IAM grants for every model, then fetches current table-level IAM
@@ -19,6 +19,27 @@ in `grants_skip_schemas` (pyproject.toml) or ends in `_elementary`.
 
 Any other model without grant config is reconciled to no readers: any reader its table
 has is revoked, and the model is listed in a warning.
+
+Authorized datasets are reconciled in the same run. An authorized dataset lets every view
+in another dataset read the model's dataset, without the view's readers having access to
+it. List them in `meta.authorized-datasets` as `project.dataset`. They apply to the whole
+dataset, so a dataset is managed when any of its models sets `meta.authorized-datasets`
+(an empty list included), and every model in it must then set the same list, typically
+from a folder in `dbt_project.yml`:
+
+```yaml
+models:
+  my_project:
+    shared:
+      +meta:
+        authorized-datasets:
+          - consumer-project.consumer_dataset
+```
+
+On a managed dataset, authorized datasets that are not listed are revoked, and listed ones
+that do not exist yet are left out with a warning. A dataset whose models disagree, or
+that has an invalid entry, is left unchanged and reported. Other access entries (principals, authorized views) and datasets
+no model manages are never changed.
 
 ## Options
 
