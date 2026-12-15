@@ -1,5 +1,7 @@
 """Tests for resolving and reconciling authorized datasets in update-grants."""
 
+from unittest.mock import patch
+
 from google.api_core.exceptions import Forbidden, NotFound
 from google.cloud.bigquery import AccessEntry
 
@@ -137,6 +139,26 @@ def test_missing_target_is_left_out():
     )
     assert added == 1
     assert _targets(dataset) == ["new.views"]
+
+
+def test_missing_target_is_reported_under_its_own_dataset():
+    client = FakeClient(
+        {"proj.a": FakeDataset([]), "proj.b": FakeDataset([]), "a.views": object()}
+    )
+    with patch("dbtwiz.admin.authorized_datasets.info") as info:
+        apply_authorized_datasets(
+            client,
+            {
+                ("proj", "a"): frozenset({"a.views"}),
+                ("proj", "b"): frozenset({"missing.views"}),
+            },
+            dry_run=True,
+        )
+    assert [c.args[0] for c in info.call_args_list] == [
+        "- a (authorize a.views)",
+        "- b",
+        "  - missing.views does not exist, so it is not authorized",
+    ]
 
 
 def test_target_that_cannot_be_read_is_kept():
