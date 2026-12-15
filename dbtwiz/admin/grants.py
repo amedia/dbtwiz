@@ -10,6 +10,10 @@ from ..dbt.manifest import Manifest
 from ..integrations.bigquery import BigQueryClient
 from ..integrations.gcp_auth import ensure_auth
 from ..utils.logger import error, info
+from .authorized_datasets import (
+    apply_authorized_datasets,
+    resolve_authorized_datasets,
+)
 
 
 def _collect_principals(
@@ -401,8 +405,20 @@ def update_grants(
         skip_schemas,
     )
 
+    desired_authorized, authorized_errors = resolve_authorized_datasets(manifest)
+    if authorized_errors:
+        info(f"Authorized dataset warnings ({len(authorized_errors)}):", style="yellow")
+        for err in authorized_errors:
+            info(f"  - {err}", style="yellow")
+
     if resolve_only:
         _print_resolved_grants(desired_by_dataset, role)
+        for (proj, dataset), targets in sorted(desired_authorized.items()):
+            info(
+                f"\n-- {proj}.{dataset} authorized datasets: "
+                f"{', '.join(sorted(targets)) or 'none'}",
+                style="white",
+            )
         return
 
     client = BigQueryClient(
@@ -417,5 +433,13 @@ def update_grants(
         native_client, desired_by_dataset, current_policies, role, dry_run
     )
 
+    authorized, deauthorized = apply_authorized_datasets(
+        native_client, desired_authorized, dry_run
+    )
+
     action = "Would apply" if dry_run else "Applied"
     info(f"{action} {total_grants} grants and {total_revokes} revokes")
+    info(
+        f"{action} {authorized} authorized datasets and "
+        f"{deauthorized} authorized dataset revokes"
+    )
