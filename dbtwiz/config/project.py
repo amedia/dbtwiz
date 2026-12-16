@@ -1,7 +1,7 @@
 import functools
 import tomllib
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field, field_validator
 from rich.markup import escape
@@ -269,6 +269,13 @@ class ProjectConfig(BaseModel):
     )
     incident_report_dbt_docs_url: Optional[str] = Field(
         None, description="URL of the dbt docs index.html; model names link into it"
+    )
+    incident_report_dbt_docs_version: Literal["v1", "v2"] = Field(
+        "v2",
+        description=(
+            "Which dbt docs site incident_report_dbt_docs_url hosts: v2 (the dbt v2 docs, "
+            "#/details/<unique_id>) or v1 (the dbt-core docs, #!/<resource_type>/<unique_id>)"
+        ),
     )
     incident_report_airflow_url: Optional[str] = Field(
         None, description="Base URL of the Airflow UI; job names link to their DAG"

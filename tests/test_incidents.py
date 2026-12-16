@@ -543,6 +543,14 @@ def test_links_follow_dbt_docs_and_airflow_routes():
     assert ReportLinks().model("model.p.int_x") is None
 
 
+def test_links_follow_the_dbt_core_docs_routes_for_docs_version_v1():
+    links = ReportLinks(dbt_docs_url="https://docs/index.html", dbt_docs_version="v1")
+    assert (
+        links.model("model.p.int_x") == "https://docs/index.html#!/model/model.p.int_x"
+    )
+    assert links.model("snapshot.p.snp_x").endswith("#!/snapshot/snapshot.p.snp_x")
+
+
 def test_query_link_is_taken_from_the_error_message():
     url = "https://console.cloud.google.com/bigquery?project=p&j=bq:EU:a"
     assert query_link(f"{MISSING_SOURCE}, notFound (Query: {url})") == url

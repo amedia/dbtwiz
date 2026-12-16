@@ -21,7 +21,8 @@ renders an HTML page of every job's status and incidents:
 
 The page warns when it is older than `incident_report_stale_minutes`, which means the
 job refreshing it has stopped. Node names link into dbt docs when
-`incident_report_dbt_docs_url` is set, job names to their DAG when
+`incident_report_dbt_docs_url` is set (the dbt v2 docs, or the dbt-core docs with
+`incident_report_dbt_docs_version = "v1"`), job names to their DAG when
 `incident_report_airflow_url` is set, and an error to its BigQuery job when the message
 carries the link.
 
@@ -35,7 +36,8 @@ dlt-saga's report summary (`stale_after_minutes`, `last_attempt_at`, `usual_gap_
 Both are uploaded when the destination is a `gs://` URI, and written to disk otherwise.
 Configured in `[tool.dbtwiz.project]`: `incidents_elementary_dataset` (required),
 `incidents_window_days`, `incidents_timezone`, `incident_report_uri` as the default
-destination, `incident_report_stale_minutes`, `incident_report_dbt_docs_url` and
+destination, `incident_report_stale_minutes`, `incident_report_dbt_docs_url`,
+`incident_report_dbt_docs_version` and
 `incident_report_airflow_url`.
 
 ## Options
