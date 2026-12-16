@@ -536,9 +536,9 @@ def test_links_follow_dbt_docs_and_airflow_routes():
         airflow_url="https://airflow/",
     )
     assert links.model("model.p.int_x") == (
-        "https://docs/adp-dbt-core/index.html#!/model/model.p.int_x"
+        "https://docs/adp-dbt-core/index.html#/details/model.p.int_x"
     )
-    assert links.model("snapshot.p.snp_x").endswith("#!/snapshot/snapshot.p.snp_x")
+    assert links.model("snapshot.p.snp_x").endswith("#/details/snapshot.p.snp_x")
     assert links.job("adp__hourly") == "https://airflow/dags/adp__hourly"
     assert ReportLinks().model("model.p.int_x") is None
 
@@ -599,7 +599,7 @@ def test_report_shows_job_status_and_links():
     assert 'data-job="adp__daily"' in html
     assert "Runs every 1d" in html
     assert "1 open" in html  # the hourly job's card
-    assert "https://docs/index.html#!/model/model.p.int_user__relations" in html
+    assert "https://docs/index.html#/details/model.p.int_user__relations" in html
     assert "https://af/dags/adp__hourly" in html
     assert "5400 * 1000" in html  # 90 minutes before the page calls itself stale
 

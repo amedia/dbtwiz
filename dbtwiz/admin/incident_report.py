@@ -51,11 +51,10 @@ class ReportLinks:
     airflow_url: Optional[str] = None
 
     def model(self, unique_id: str) -> Optional[str]:
-        """The node's page in dbt docs, routed by resource type (`#!/model/…`)."""
+        """The node's page in dbt docs (`#/details/<unique_id>`)."""
         if not self.dbt_docs_url:
             return None
-        resource_type = unique_id.split(".")[0]
-        return f"{self.dbt_docs_url}#!/{resource_type}/{unique_id}"
+        return f"{self.dbt_docs_url}#/details/{unique_id}"
 
     def job(self, job_id: str) -> Optional[str]:
         if not self.airflow_url:
