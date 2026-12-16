@@ -37,8 +37,7 @@ Both are uploaded when the destination is a `gs://` URI, and written to disk oth
 Configured in `[tool.dbtwiz.project]`: `incidents_elementary_dataset` (required),
 `incidents_window_days`, `incidents_timezone`, `incident_report_uri` as the default
 destination, `incident_report_stale_minutes`, `incident_report_dbt_docs_url`,
-`incident_report_dbt_docs_version` and
-`incident_report_airflow_url`.
+`incident_report_dbt_docs_version` and `incident_report_airflow_url`.
 
 ## Options
 
