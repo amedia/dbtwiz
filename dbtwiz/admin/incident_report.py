@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 from urllib.parse import quote
 
 from jinja2 import Environment
@@ -48,14 +48,17 @@ class ReportLinks:
     """Where names on the page link to; a link is left out when its base is unset."""
 
     dbt_docs_url: Optional[str] = None
+    dbt_docs_version: Literal["v1", "v2"] = "v2"
     airflow_url: Optional[str] = None
 
     def model(self, unique_id: str) -> Optional[str]:
-        """The node's page in dbt docs, routed by resource type (`#!/model/…`)."""
+        """The node's page in dbt docs, routed the way that docs version routes it."""
         if not self.dbt_docs_url:
             return None
-        resource_type = unique_id.split(".")[0]
-        return f"{self.dbt_docs_url}#!/{resource_type}/{unique_id}"
+        if self.dbt_docs_version == "v1":
+            resource_type = unique_id.split(".")[0]
+            return f"{self.dbt_docs_url}#!/{resource_type}/{unique_id}"
+        return f"{self.dbt_docs_url}#/details/{unique_id}"
 
     def job(self, job_id: str) -> Optional[str]:
         if not self.airflow_url:
@@ -302,6 +305,7 @@ def incident_report(
         config.incident_report_stale_minutes,
         ReportLinks(
             dbt_docs_url=config.incident_report_dbt_docs_url,
+            dbt_docs_version=config.incident_report_dbt_docs_version,
             airflow_url=config.incident_report_airflow_url,
         ),
     )
